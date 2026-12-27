@@ -17,7 +17,7 @@ The SDK is **modular by design**. The core module contains all shared logic and 
 
 ## 2. SDK Entry Point
 
-The `Tapp` class is the **single entry point** for all SDK functionality. Every adapter module (Adjust, Tapp Native; AppsFlyer upcoming) ships its own `Tapp` class that wraps the internal `TappEngine` and exposes all public methods.
+The `Tapp` class is the **single entry point** for all SDK functionality. Every adapter module (Adjust, Tapp Native; AppsFlyer upcoming) ships its own `Tapp` class that wraps the internal `TappEngine`. The classes do not expose the same methods: check the `Tapp` class of the module you depend on.
 
 All SDK operations — initialization, event tracking, deep link handling, and configuration access — are performed through this class:
 
@@ -32,7 +32,9 @@ tapp.start(config)
 
 // Use SDK features
 tapp.handleTappEvent(event)
-tapp.appWillOpen(url, completion)
+tapp.appWillOpen(url, completion)        // Tapp-Adjust only
+tapp.shouldProcess(url)                  // Tapp-Native and Tapp-Adjust
+tapp.fetchLinkData(url)                  // Tapp-Native and Tapp-Adjust (suspend)
 tapp.deferredLinkDelegate = myDelegate
 ```
 

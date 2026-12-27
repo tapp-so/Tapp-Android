@@ -1,3 +1,14 @@
+## [Unreleased]
+
+### Changed
+
+- Documentation now describes link handling per module. `appWillOpen` exists only in Tapp-Adjust; Tapp-Native uses `shouldProcess` and `fetchLinkData`. The README, quickstart and SDK reference previously presented `appWillOpen` as available everywhere.
+- Documented the permissions the SDK merges into the app, including `AD_ID`, and how to remove it.
+
+### Deprecated
+
+- `Tapp.dummyMethod()` (Tapp-Native, Tapp-Appsflyer) and `Tapp.handleTesListener()` (Tapp-Native, Tapp-Adjust). They are internal test hooks and will be removed in a future release.
+
 ## [1.1.6] - 2026-10-16
 
 ### Fixed

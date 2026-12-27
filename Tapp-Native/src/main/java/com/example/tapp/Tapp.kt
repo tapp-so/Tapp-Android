@@ -37,6 +37,7 @@ class Tapp(context: Context) {
     suspend fun fetchLinkData(url: String) = engine.fetchLinkData(url)
 
     suspend fun fetchOriginalLinkData() = engine.fetchOriginalLinkData()
+    @Deprecated("Internal test hook. Not part of the supported API; it will be removed in a future release.")
     fun dummyMethod() {
         (engine.dependencies.keystoreUtils.getConfig()?.affiliate?.let {
             engine.dependencies.affiliateServiceFactory.getAffiliateService(
@@ -44,6 +45,7 @@ class Tapp(context: Context) {
         } as? NativeService)?.dummyNativeMethod()
     }
 
+    @Deprecated("Internal test hook. Not part of the supported API; it will be removed in a future release.")
     fun handleTesListener(test: String) = engine.handleTesListener(test)
 
     fun simulateTestEvent() {

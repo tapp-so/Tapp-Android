@@ -31,6 +31,7 @@ class Tapp(context: Context) {
 
     fun start(config: TappConfiguration) = engine.start(config)
 
+    @Deprecated("Internal test hook. Not part of the supported API; it will be removed in a future release.")
     fun dummyMethod() {
         (engine.dependencies.keystoreUtils.getConfig()?.affiliate?.let {
             engine.dependencies.affiliateServiceFactory.getAffiliateService(
