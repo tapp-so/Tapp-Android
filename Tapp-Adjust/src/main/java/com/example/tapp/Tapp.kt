@@ -88,6 +88,7 @@ class Tapp(context: Context) {
 
     fun handleDidFailResolvingUrl(response: RequestModels.FailResolvingUrlResponse) = engine.handleDidFailResolvingUrl(response)
 
+    @Deprecated("Internal test hook. Not part of the supported API; it will be removed in a future release.")
     fun handleTesListener(test: String) = engine.handleTesListener(test)
 
     fun simulateTestEvent() = engine.simulateTestEvent()

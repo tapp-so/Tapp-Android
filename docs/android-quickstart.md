@@ -233,7 +233,23 @@ class MainActivity : AppCompatActivity(), DeferredLinkDelegate {
 
 ### Process standard deep links
 
-When your app opens via a deep link, retrieve the URL from the Activity's `Intent` and pass it to the SDK:
+When your app opens via a deep link, retrieve the URL from the Activity's `Intent` and hand it to the SDK. The call depends on the module: `appWillOpen` exists only in `Tapp-Adjust`.
+
+With `Tapp-Native`:
+
+```kotlin
+// In your Activity's onCreate and onNewIntent
+val url = intent?.data?.toString()
+
+if (MyApplication.tapp.shouldProcess(url)) {
+    lifecycleScope.launch {
+        val linkData = MyApplication.tapp.fetchLinkData(url!!)
+        // linkData?.error, linkData?.influencer, linkData?.data, ...
+    }
+}
+```
+
+With `Tapp-Adjust`:
 
 ```kotlin
 // In your Activity's onCreate or onNewIntent

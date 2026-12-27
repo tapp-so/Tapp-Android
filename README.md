@@ -128,9 +128,52 @@ Use `EventAction.custom("my_event")` for custom event names.
 
 ---
 
+## Permissions
+
+The SDK adds these permissions to your app through manifest merging:
+
+| Permission | Added by | Why |
+| --- | --- | --- |
+| `android.permission.INTERNET` | Tapp-Core | Every SDK request. |
+| `com.google.android.gms.permission.AD_ID` | Tapp-Core | Tapp-Native reads the Google advertising ID, when the user has not limited ad tracking, and sends it with the deferred-link request. |
+
+Because of `AD_ID`, Google Play treats your app as one that uses the advertising ID, and you must declare that in the Play Console.
+
+If your app must not use the advertising ID, remove the permission in your own manifest:
+
+```xml
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission
+        android:name="com.google.android.gms.permission.AD_ID"
+        tools:node="remove" />
+</manifest>
+```
+
+Tapp-Native then continues without the advertising ID. If you use Tapp-Adjust, check Adjust's own guidance before removing it, because the Adjust SDK also uses the advertising ID.
+
+---
+
 ## Handle Deep Links
 
-Pass incoming deep links to the SDK for attribution:
+How you handle an incoming link depends on the module you use. Each module ships its own `Tapp` class, and the two do not expose the same methods.
+
+**Tapp-Native.** Check the link, then fetch its data. `appWillOpen` is not available in this module.
+
+```kotlin
+// In your Activity's onCreate and onNewIntent
+val url = intent?.data?.toString()
+
+if (tapp.shouldProcess(url)) {
+    lifecycleScope.launch {
+        val linkData = tapp.fetchLinkData(url!!)
+        // linkData?.error, linkData?.influencer, linkData?.data, ...
+    }
+}
+```
+
+**Tapp-Adjust.** Pass the link to the SDK for attribution:
 
 ```kotlin
 tapp.appWillOpen(url) { result ->
@@ -140,6 +183,10 @@ tapp.appWillOpen(url) { result ->
     )
 }
 ```
+
+`shouldProcess(url)` and `fetchLinkData(url)` are available in Tapp-Adjust as well.
+
+> `shouldProcess(url)` returns `true` for any URL that carries the Tapp link parameter in its query string. It does not check the URL's host.
 
 Receive deferred deep link data by implementing `DeferredLinkDelegate`:
 
