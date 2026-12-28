@@ -49,6 +49,28 @@ class StartConfigurationTest {
     }
 
     @Test
+    fun `handleEvent before start without configuration ignores repeated calls`() {
+        keystore.clearConfig()
+
+        engine.handleEvent("first")
+        engine.handleEvent("second")
+
+        assertNull(keystore.getConfig())
+        assertEquals(0, engine.dependencies.affiliateServices.size)
+    }
+
+    @Test
+    fun `handleEvent before start ignores a cached affiliate that is unavailable`() {
+        val cached = keystore.getConfig()!!.copy(affiliate = Affiliate.APPSFLYER)
+        keystore.saveConfig(cached)
+
+        engine.handleEvent("event")
+
+        assertEquals(cached, keystore.getConfig())
+        assertEquals(0, engine.dependencies.affiliateServices.size)
+    }
+
+    @Test
     fun `unchanged configuration reuses cached app token`() {
         engine.start(config)
         MainLooper.idle()
