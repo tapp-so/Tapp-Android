@@ -57,7 +57,7 @@ class TappEngine(val dependencies: Dependencies) {
                 bundleID = bundleID,
                 androidId = androidId,
                 hasProcessedReferralEngine = storedConfig.hasProcessedReferralEngine,
-                appToken = storedConfig.appToken,
+                appToken = storedConfig.appToken.takeIf { storedConfig.toTappConfiguration() == config },
                 deepLinkUrl = storedConfig.deepLinkUrl
             )
         } else {
@@ -275,7 +275,10 @@ class TappEngine(val dependencies: Dependencies) {
     fun handleEvent(eventToken: String) {
         // Step 1: Fetch the configuration from dependencies
         val config = dependencies.keystoreUtils.getConfig()
-            ?: throw TappError.MissingConfiguration("Missing configuration")
+        if (config == null) {
+            Logger.logWarning("Ignoring handleEvent: missing configuration")
+            return
+        }
 
         // Step 2: Get the affiliate from the configuration
         val affiliate = config.affiliate
@@ -283,7 +286,10 @@ class TappEngine(val dependencies: Dependencies) {
         // Step 3: Get the appropriate affiliate service
         val affiliateService =
             AffiliateServiceFactory.getAffiliateService(affiliate, dependencies)
-                ?: throw TappError.MissingAffiliateService("Affiliate service not available for $affiliate")
+        if (affiliateService == null) {
+            Logger.logWarning("Ignoring handleEvent: affiliate service unavailable for $affiliate")
+            return
+        }
 
         // Step 4: Call the handleEvent method
         affiliateService.handleEvent(eventToken)

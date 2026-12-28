@@ -1,13 +1,27 @@
 ## [Unreleased]
 
+### Added
+
+- Tapp-Adjust: `adjustTrackEvent(eventToken, revenue, currency, callbackParameters, partnerParameters, deduplicationId, callbackId)` tracks Adjust events with revenue, callback/partner parameters and identifiers, matching the iOS SDK. Events are validated (blank token, revenue without currency) and queued until Adjust is initialised.
+
 ### Changed
 
+- Tapp-Adjust now uses Adjust Android SDK 5.8.1 (was 5.0.0) and Adjust Signature 5.8.0 (was 3.47.0), in line with iOS on the 5.8 line.
+- Adjust logs are suppressed in production; sandbox uses verbose logging.
 - Documentation now describes link handling per module. `appWillOpen` exists only in Tapp-Adjust; Tapp-Native uses `shouldProcess` and `fetchLinkData`. The README, quickstart and SDK reference previously presented `appWillOpen` as available everywhere.
 - Documented the permissions the SDK merges into the app, including `AD_ID`, and how to remove it.
 
 ### Deprecated
 
 - `Tapp.dummyMethod()` (Tapp-Native, Tapp-Appsflyer) and `Tapp.handleTesListener()` (Tapp-Native, Tapp-Adjust). They are internal test hooks and will be removed in a future release.
+
+### Fixed
+
+- Play Store purchase verification passed the product ID and purchase token to Adjust in the wrong order.
+- A cached Adjust app token was kept after `start()` was called with a different environment, auth token, Tapp token or affiliate. It is now discarded and fetched again, and a secrets response for an outdated configuration is ignored.
+- The affiliate service is now created once per `Tapp` instance, so Adjust is no longer re-initialised on every call.
+- Adjust events tracked before Adjust is initialised are queued (up to 100, oldest dropped first) and sent once it is ready, instead of being dropped.
+- `handleEvent` no longer throws when called before `start()`; it logs a warning and returns.
 
 ## [1.1.6] - 2026-10-16
 

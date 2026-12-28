@@ -55,15 +55,15 @@ dependencies {
     api(project(":Tapp-Core"))
 
     // Adjust SDK dependencies
-    api("com.adjust.sdk:adjust-android:5.0.0") {
+    api("com.adjust.sdk:adjust-android:5.8.1") {
         exclude(group = "com.adjust.signature", module = "adjust-android-signature")
     }
-    api("com.adjust.sdk:adjust-android-webbridge:5.0.0") {
+    api("com.adjust.sdk:adjust-android-webbridge:5.8.1") {
         exclude(group = "com.adjust.signature", module = "adjust-android-signature")
     }
     api("com.adjust.signature:adjust-android-signature") {
         version {
-            strictly("3.47.0")
+            strictly("5.8.0")
         }
     }
     api("com.android.installreferrer:installreferrer:2.2")

@@ -7,6 +7,7 @@ import com.example.tapp.models.linkToken
 import com.example.tapp.services.affiliate.tapp.TappAffiliateService
 import com.example.tapp.services.network.RequestModels
 import com.example.tapp.services.network.TappError
+import com.example.tapp.utils.InternalConfiguration
 import com.example.tapp.utils.Logger
 import com.example.tapp.utils.TappConfiguration
 import com.example.tapp.utils.VoidCompletion
@@ -307,6 +308,9 @@ internal fun TappEngine.fetchSecretsAndInitializeReferralEngineIfNeeded(
     }
 }
 
+internal fun InternalConfiguration.toTappConfiguration() =
+    TappConfiguration(authToken, env, tappToken, affiliate)
+
 internal fun TappEngine.secrets(completion: (Result<Unit>) -> Unit) {
     val storedConfig = dependencies.keystoreUtils.getConfig()
     if (storedConfig == null) {
@@ -325,9 +329,16 @@ internal fun TappEngine.secrets(completion: (Result<Unit>) -> Unit) {
         tappService.fetchSecrets() { result: Result<RequestModels.SecretsResponse> ->
             result.fold(
                 onSuccess = { response ->
-                    storedConfig.appToken = response.secret
-                    dependencies.keystoreUtils.saveConfig(storedConfig)
-                    completion(Result.success(Unit))
+                    val result = synchronized(dependencies.keystoreUtils) {
+                        val current = dependencies.keystoreUtils.getConfig()
+                        if (current?.toTappConfiguration() == storedConfig.toTappConfiguration()) {
+                            dependencies.keystoreUtils.saveConfig(current.copy(appToken = response.secret))
+                            Result.success(Unit)
+                        } else {
+                            Result.failure(TappError.InvalidResponse("Configuration changed during secrets request"))
+                        }
+                    }
+                    completion(result)
                 },
                 onFailure = { error ->
                     completion(Result.failure(error))

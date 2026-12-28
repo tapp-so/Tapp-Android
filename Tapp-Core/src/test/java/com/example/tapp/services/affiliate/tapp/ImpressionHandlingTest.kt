@@ -23,7 +23,9 @@ import com.example.tapp.utils.KeystoreUtils
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -64,6 +66,17 @@ class ImpressionHandlingTest {
 
         // Stands in for Tapp-Adjust's AdjustAffiliateService, which needs the Adjust SDK.
         AffiliateServiceFactory.register(Affiliate.ADJUST) { FakeMmpService() }
+    }
+
+    @Test
+    fun `service is reused only for the same dependencies and affiliate`() {
+        val factory = dependencies.affiliateServiceFactory
+        val other = Dependencies(context, keystore, NetworkManager(), factory)
+        val service = requireNotNull(factory.getAffiliateService(Affiliate.ADJUST, dependencies))
+
+        assertSame(service, factory.getAffiliateService(Affiliate.ADJUST, dependencies))
+        assertNotSame(service, factory.getAffiliateService(Affiliate.TAPP, dependencies))
+        assertNotSame(service, factory.getAffiliateService(Affiliate.ADJUST, other))
     }
 
     @Test

@@ -15,11 +15,18 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.UUID
 
+internal fun adjustLogLevel(environment: Environment): LogLevel = when (environment) {
+    Environment.PRODUCTION -> LogLevel.SUPPRESS
+    Environment.SANDBOX    -> LogLevel.VERBOSE
+}
+
 internal class AdjustAffiliateService(private val dependencies: Dependencies) : AffiliateService, AdjustService {
     private var isAdjustEnabled: Boolean = false
 
+    private val initialization = AdjustInitialization()
+
+    @Synchronized
     override fun initialize(): Boolean {
-        val context = dependencies.context
         val config = dependencies.keystoreUtils.getConfig()
         if (config == null) {
             Logger.logWarning("Error: Missing configuration")
@@ -32,14 +39,26 @@ internal class AdjustAffiliateService(private val dependencies: Dependencies) : 
             return false
         }
 
+        return initialization.initialize(appToken, config.env) {
+            initializeSdk(appToken, config.env)
+        }
+    }
+
+    private fun initializeSdk(appToken: String, environment: Environment): Boolean {
+        val context = dependencies.context
         return try {
-            val adjustEnvironment = when (config.env) {
+            val adjustEnvironment = when (environment) {
                 Environment.PRODUCTION -> AdjustConfig.ENVIRONMENT_PRODUCTION
                 Environment.SANDBOX    -> AdjustConfig.ENVIRONMENT_SANDBOX
             }
 
-            val adjustConfig = AdjustConfig(context, appToken, adjustEnvironment)
-            adjustConfig.setLogLevel(LogLevel.INFO)
+            val logLevel = adjustLogLevel(environment)
+            val adjustConfig = AdjustConfig(context, appToken, adjustEnvironment, logLevel == LogLevel.SUPPRESS)
+            if (!adjustConfig.isValid) {
+                Logger.logWarning("Adjust initialization skipped: invalid SDK configuration")
+                return false
+            }
+            adjustConfig.setLogLevel(logLevel)
 
             // Register deferred deeplink listener.
             adjustConfig.setOnDeferredDeeplinkResponseListener { deeplink ->
@@ -104,6 +123,28 @@ internal class AdjustAffiliateService(private val dependencies: Dependencies) : 
             return
         }
 
+        initialization.performWhenInitialized { trackEvent(eventId) }
+    }
+
+    fun trackAdjustEvent(
+        eventToken: String,
+        revenue: Double? = null,
+        currency: String? = null,
+        callbackParameters: Map<String, String> = emptyMap(),
+        partnerParameters: Map<String, String> = emptyMap(),
+        deduplicationId: String? = null,
+        callbackId: String? = null
+    ) {
+        runAdjustCall("trackEvent") {
+            initialization.trackEvent(
+                eventToken, revenue, currency, callbackParameters, partnerParameters, deduplicationId, callbackId
+            ) { event ->
+                runAdjustCall("trackEvent") { Adjust.trackEvent(event) }
+            }
+        }
+    }
+
+    private fun trackEvent(eventId: String) {
         val callbackId = UUID.randomUUID().toString()
         if (runAdjustCall("trackEvent") {
                 val adjustEvent = AdjustEvent(eventId)
@@ -151,7 +192,7 @@ internal class AdjustAffiliateService(private val dependencies: Dependencies) : 
         }
 
         if (runAdjustCall("verifyPlayStorePurchase") {
-                val purchase = AdjustPlayStorePurchase(transactionId, productId)
+                val purchase = createPlayStorePurchase(transactionId = transactionId, productId = productId)
                 Adjust.verifyPlayStorePurchase(purchase) { result ->
                     Logger.logInfo("Adjust purchase verification callback received")
                     completion(result)
@@ -537,5 +578,67 @@ internal class AdjustAffiliateService(private val dependencies: Dependencies) : 
     private fun logLocalFailure(methodName: String, error: Exception) {
         val errorType = error::class.java.simpleName.ifBlank { "Exception" }
         Logger.logError("Adjust $methodName failed locally: $errorType")
+    }
+}
+
+internal fun createPlayStorePurchase(transactionId: String, productId: String) =
+    AdjustPlayStorePurchase(productId, transactionId)
+
+internal class AdjustInitialization {
+    private var initializedFor: Pair<String, Environment>? = null
+
+    private val pendingEvents = ArrayDeque<() -> Unit>()
+
+    fun trackEvent(
+        eventToken: String,
+        revenue: Double? = null,
+        currency: String? = null,
+        callbackParameters: Map<String, String> = emptyMap(),
+        partnerParameters: Map<String, String> = emptyMap(),
+        deduplicationId: String? = null,
+        callbackId: String? = null,
+        submit: (AdjustEvent) -> Unit
+    ) {
+        if (eventToken.isBlank()) {
+            Logger.logWarning("Adjust trackEvent skipped: event ID is blank")
+            return
+        }
+        if (revenue != null && (!revenue.isFinite() || revenue < 0.0 || currency.isNullOrBlank())) {
+            Logger.logWarning("Adjust trackEvent skipped: invalid revenue or missing currency")
+            return
+        }
+
+        val event = AdjustEvent(eventToken)
+        if (revenue != null) event.setRevenue(revenue, currency)
+        callbackParameters.forEach { (key, value) -> event.addCallbackParameter(key, value) }
+        partnerParameters.forEach { (key, value) -> event.addPartnerParameter(key, value) }
+        deduplicationId?.let(event::setDeduplicationId)
+        callbackId?.let(event::setCallbackId)
+        performWhenInitialized { submit(event) }
+    }
+
+    @Synchronized
+    fun performWhenInitialized(event: () -> Unit) {
+        if (initializedFor != null) {
+            event()
+            return
+        }
+
+        if (pendingEvents.size >= MAX_PENDING_EVENTS) pendingEvents.removeFirst()
+        pendingEvents.addLast(event)
+    }
+
+    @Synchronized
+    fun initialize(appToken: String, environment: Environment, submit: () -> Boolean): Boolean {
+        val key = appToken to environment
+        if (initializedFor == key) return true
+        if (!submit()) return false
+        initializedFor = key
+        while (pendingEvents.isNotEmpty()) pendingEvents.removeFirst().invoke()
+        return true
+    }
+
+    private companion object {
+        const val MAX_PENDING_EVENTS = 100
     }
 }
