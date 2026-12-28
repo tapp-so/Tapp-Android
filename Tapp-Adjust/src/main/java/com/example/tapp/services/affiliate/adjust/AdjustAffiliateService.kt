@@ -126,6 +126,24 @@ internal class AdjustAffiliateService(private val dependencies: Dependencies) : 
         initialization.performWhenInitialized { trackEvent(eventId) }
     }
 
+    fun trackAdjustEvent(
+        eventToken: String,
+        revenue: Double? = null,
+        currency: String? = null,
+        callbackParameters: Map<String, String> = emptyMap(),
+        partnerParameters: Map<String, String> = emptyMap(),
+        deduplicationId: String? = null,
+        callbackId: String? = null
+    ) {
+        runAdjustCall("trackEvent") {
+            initialization.trackEvent(
+                eventToken, revenue, currency, callbackParameters, partnerParameters, deduplicationId, callbackId
+            ) { event ->
+                runAdjustCall("trackEvent") { Adjust.trackEvent(event) }
+            }
+        }
+    }
+
     private fun trackEvent(eventId: String) {
         val callbackId = UUID.randomUUID().toString()
         if (runAdjustCall("trackEvent") {
@@ -570,6 +588,34 @@ internal class AdjustInitialization {
     private var initializedFor: Pair<String, Environment>? = null
 
     private val pendingEvents = ArrayDeque<() -> Unit>()
+
+    fun trackEvent(
+        eventToken: String,
+        revenue: Double? = null,
+        currency: String? = null,
+        callbackParameters: Map<String, String> = emptyMap(),
+        partnerParameters: Map<String, String> = emptyMap(),
+        deduplicationId: String? = null,
+        callbackId: String? = null,
+        submit: (AdjustEvent) -> Unit
+    ) {
+        if (eventToken.isBlank()) {
+            Logger.logWarning("Adjust trackEvent skipped: event ID is blank")
+            return
+        }
+        if (revenue != null && (!revenue.isFinite() || revenue < 0.0 || currency.isNullOrBlank())) {
+            Logger.logWarning("Adjust trackEvent skipped: invalid revenue or missing currency")
+            return
+        }
+
+        val event = AdjustEvent(eventToken)
+        if (revenue != null) event.setRevenue(revenue, currency)
+        callbackParameters.forEach { (key, value) -> event.addCallbackParameter(key, value) }
+        partnerParameters.forEach { (key, value) -> event.addPartnerParameter(key, value) }
+        deduplicationId?.let(event::setDeduplicationId)
+        callbackId?.let(event::setCallbackId)
+        performWhenInitialized { submit(event) }
+    }
 
     @Synchronized
     fun performWhenInitialized(event: () -> Unit) {

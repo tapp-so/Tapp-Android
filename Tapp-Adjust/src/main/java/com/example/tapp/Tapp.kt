@@ -100,6 +100,28 @@ class Tapp(context: Context) {
 
 
 
+    fun adjustTrackEvent(
+        eventToken: String,
+        revenue: Double? = null,
+        currency: String? = null,
+        callbackParameters: Map<String, String> = emptyMap(),
+        partnerParameters: Map<String, String> = emptyMap(),
+        deduplicationId: String? = null,
+        callbackId: String? = null
+    ) {
+        val dependencies = engine.dependencies
+        val service = dependencies.keystoreUtils.getConfig()?.let {
+            dependencies.affiliateServiceFactory.getAffiliateService(it.affiliate, dependencies)
+        } as? AdjustAffiliateService
+        if (service == null) {
+            Logger.logWarning("Adjust trackEvent skipped: Adjust service unavailable")
+            return
+        }
+        service.trackAdjustEvent(
+            eventToken, revenue, currency, callbackParameters, partnerParameters, deduplicationId, callbackId
+        )
+    }
+
     fun adjustTrackAdRevenue(source: String, revenue: Double, currency: String) {
         (engine.dependencies.keystoreUtils.getConfig()?.let {
             engine.dependencies.affiliateServiceFactory.getAffiliateService(

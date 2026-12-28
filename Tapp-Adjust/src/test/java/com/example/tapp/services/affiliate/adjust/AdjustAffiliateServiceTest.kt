@@ -1,5 +1,6 @@
 package com.example.tapp.services.affiliate.adjust
 
+import com.adjust.sdk.AdjustEvent
 import com.adjust.sdk.LogLevel
 import com.example.tapp.models.Environment
 import org.junit.Assert.assertEquals
@@ -35,6 +36,49 @@ class AdjustAffiliateServiceTest {
         assertTrue(start("second", Environment.SANDBOX))
         assertTrue(start("second", Environment.PRODUCTION))
         assertEquals(3, calls)
+    }
+
+    @Test
+    fun richEventKeepsItsFieldsAndQueuePositionUntilInitializationSucceeds() {
+        val initialization = AdjustInitialization()
+        val sent = mutableListOf<String>()
+        val parameters = mutableMapOf("level" to "one")
+        lateinit var received: AdjustEvent
+        initialization.performWhenInitialized { sent.add("before") }
+        initialization.trackEvent(
+            "abc123", 4.5, "EUR", parameters, mapOf("type" to "sale"), "order", "callback"
+        ) {
+            received = it
+            sent.add(it.eventToken)
+        }
+        parameters.clear()
+        initialization.performWhenInitialized { sent.add("after") }
+        initialization.initialize("first", Environment.SANDBOX) { false }
+        assertTrue(sent.isEmpty())
+
+        initialization.initialize("first", Environment.SANDBOX) { true }
+        assertEquals(listOf("before", "abc123", "after"), sent)
+        assertEquals(4.5, received.revenue, 0.0)
+        assertEquals("EUR", received.currency)
+        assertEquals(mapOf("level" to "one"), received.callbackParameters)
+        assertEquals(mapOf("type" to "sale"), received.partnerParameters)
+        assertEquals("order", received.deduplicationId)
+        assertEquals("callback", received.callbackId)
+    }
+
+    @Test
+    fun invalidEventsAreSkippedAndParameterOnlyEventsSubmitImmediatelyWhenReady() {
+        val initialization = AdjustInitialization()
+        val sent = mutableListOf<AdjustEvent>()
+        initialization.trackEvent("  ") { sent.add(it) }
+        initialization.trackEvent("abc123", revenue = 1.0) { sent.add(it) }
+        initialization.initialize("first", Environment.SANDBOX) { true }
+        initialization.trackEvent("abc123", 1.0, " ") { sent.add(it) }
+        assertTrue(sent.isEmpty())
+
+        initialization.trackEvent("abc123", callbackParameters = mapOf("level" to "two")) { sent.add(it) }
+        assertEquals(mapOf("level" to "two"), sent.single().callbackParameters)
+        assertEquals(null, sent.single().revenue)
     }
 
     @Test
