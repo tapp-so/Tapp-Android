@@ -18,8 +18,10 @@ import java.util.UUID
 internal class AdjustAffiliateService(private val dependencies: Dependencies) : AffiliateService, AdjustService {
     private var isAdjustEnabled: Boolean = false
 
+    private val initialization = AdjustInitialization()
+
+    @Synchronized
     override fun initialize(): Boolean {
-        val context = dependencies.context
         val config = dependencies.keystoreUtils.getConfig()
         if (config == null) {
             Logger.logWarning("Error: Missing configuration")
@@ -32,13 +34,24 @@ internal class AdjustAffiliateService(private val dependencies: Dependencies) : 
             return false
         }
 
+        return initialization.initialize(appToken, config.env) {
+            initializeSdk(appToken, config.env)
+        }
+    }
+
+    private fun initializeSdk(appToken: String, environment: Environment): Boolean {
+        val context = dependencies.context
         return try {
-            val adjustEnvironment = when (config.env) {
+            val adjustEnvironment = when (environment) {
                 Environment.PRODUCTION -> AdjustConfig.ENVIRONMENT_PRODUCTION
                 Environment.SANDBOX    -> AdjustConfig.ENVIRONMENT_SANDBOX
             }
 
             val adjustConfig = AdjustConfig(context, appToken, adjustEnvironment)
+            if (!adjustConfig.isValid) {
+                Logger.logWarning("Adjust initialization skipped: invalid SDK configuration")
+                return false
+            }
             adjustConfig.setLogLevel(LogLevel.INFO)
 
             // Register deferred deeplink listener.
@@ -542,3 +555,15 @@ internal class AdjustAffiliateService(private val dependencies: Dependencies) : 
 
 internal fun createPlayStorePurchase(transactionId: String, productId: String) =
     AdjustPlayStorePurchase(productId, transactionId)
+
+internal class AdjustInitialization {
+    private var initializedFor: Pair<String, Environment>? = null
+
+    fun initialize(appToken: String, environment: Environment, submit: () -> Boolean): Boolean {
+        val key = appToken to environment
+        if (initializedFor == key) return true
+        if (!submit()) return false
+        initializedFor = key
+        return true
+    }
+}
