@@ -57,7 +57,7 @@ class TappEngine(val dependencies: Dependencies) {
                 bundleID = bundleID,
                 androidId = androidId,
                 hasProcessedReferralEngine = storedConfig.hasProcessedReferralEngine,
-                appToken = storedConfig.appToken,
+                appToken = storedConfig.appToken.takeIf { storedConfig.toTappConfiguration() == config },
                 deepLinkUrl = storedConfig.deepLinkUrl
             )
         } else {
