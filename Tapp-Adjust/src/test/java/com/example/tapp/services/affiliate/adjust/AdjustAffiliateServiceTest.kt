@@ -31,6 +31,38 @@ class AdjustAffiliateServiceTest {
     }
 
     @Test
+    fun eventsWaitForSuccessfulInitializationAndFlushOnceInOrder() {
+        val initialization = AdjustInitialization()
+        val sent = mutableListOf<Int>()
+
+        initialization.performWhenInitialized { sent.add(1) }
+        assertFalse(initialization.initialize("first", Environment.SANDBOX) { false })
+        initialization.performWhenInitialized { sent.add(2) }
+        assertTrue(sent.isEmpty())
+
+        assertTrue(initialization.initialize("first", Environment.SANDBOX) {
+            assertTrue(sent.isEmpty())
+            true
+        })
+        assertEquals(listOf(1, 2), sent)
+        initialization.performWhenInitialized { sent.add(3) }
+        assertEquals(listOf(1, 2, 3), sent)
+        assertTrue(initialization.initialize("second", Environment.SANDBOX) { true })
+        assertEquals(listOf(1, 2, 3), sent)
+    }
+
+    @Test
+    fun pendingEventsKeepOnlyTheNewestHundred() {
+        val initialization = AdjustInitialization()
+        val sent = mutableListOf<Int>()
+        repeat(103) { id -> initialization.performWhenInitialized { sent.add(id) } }
+
+        initialization.initialize("first", Environment.SANDBOX) { true }
+
+        assertEquals((3..102).toList(), sent)
+    }
+
+    @Test
     fun failedInitializationCanBeRetried() {
         val initialization = AdjustInitialization()
         assertFalse(initialization.initialize("first", Environment.SANDBOX) { false })

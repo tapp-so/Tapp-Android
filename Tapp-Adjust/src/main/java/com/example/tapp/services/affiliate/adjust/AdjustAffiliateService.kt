@@ -117,6 +117,10 @@ internal class AdjustAffiliateService(private val dependencies: Dependencies) : 
             return
         }
 
+        initialization.performWhenInitialized { trackEvent(eventId) }
+    }
+
+    private fun trackEvent(eventId: String) {
         val callbackId = UUID.randomUUID().toString()
         if (runAdjustCall("trackEvent") {
                 val adjustEvent = AdjustEvent(eventId)
@@ -559,11 +563,30 @@ internal fun createPlayStorePurchase(transactionId: String, productId: String) =
 internal class AdjustInitialization {
     private var initializedFor: Pair<String, Environment>? = null
 
+    private val pendingEvents = ArrayDeque<() -> Unit>()
+
+    @Synchronized
+    fun performWhenInitialized(event: () -> Unit) {
+        if (initializedFor != null) {
+            event()
+            return
+        }
+
+        if (pendingEvents.size >= MAX_PENDING_EVENTS) pendingEvents.removeFirst()
+        pendingEvents.addLast(event)
+    }
+
+    @Synchronized
     fun initialize(appToken: String, environment: Environment, submit: () -> Boolean): Boolean {
         val key = appToken to environment
         if (initializedFor == key) return true
         if (!submit()) return false
         initializedFor = key
+        while (pendingEvents.isNotEmpty()) pendingEvents.removeFirst().invoke()
         return true
+    }
+
+    private companion object {
+        const val MAX_PENDING_EVENTS = 100
     }
 }
