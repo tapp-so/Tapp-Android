@@ -1,5 +1,6 @@
 package com.example.tapp.services.affiliate.adjust
 
+import com.adjust.sdk.LogLevel
 import com.example.tapp.models.Environment
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -7,6 +8,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AdjustAffiliateServiceTest {
+    @Test
+    fun adjustLogsAreSuppressedInProductionAndVerboseInSandbox() {
+        assertEquals(LogLevel.SUPRESS, adjustLogLevel(Environment.PRODUCTION))
+        assertEquals(LogLevel.VERBOSE, adjustLogLevel(Environment.SANDBOX))
+    }
+
     @Test
     fun verificationUsesTransactionIdAsPurchaseToken() {
         val purchase = createPlayStorePurchase(transactionId = "test-token", productId = "monthly")

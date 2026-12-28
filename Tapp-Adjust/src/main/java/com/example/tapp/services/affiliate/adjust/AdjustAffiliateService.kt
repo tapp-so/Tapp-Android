@@ -15,6 +15,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.UUID
 
+internal fun adjustLogLevel(environment: Environment): LogLevel = when (environment) {
+    Environment.PRODUCTION -> LogLevel.SUPRESS
+    Environment.SANDBOX    -> LogLevel.VERBOSE
+}
+
 internal class AdjustAffiliateService(private val dependencies: Dependencies) : AffiliateService, AdjustService {
     private var isAdjustEnabled: Boolean = false
 
@@ -47,12 +52,13 @@ internal class AdjustAffiliateService(private val dependencies: Dependencies) : 
                 Environment.SANDBOX    -> AdjustConfig.ENVIRONMENT_SANDBOX
             }
 
-            val adjustConfig = AdjustConfig(context, appToken, adjustEnvironment)
+            val logLevel = adjustLogLevel(environment)
+            val adjustConfig = AdjustConfig(context, appToken, adjustEnvironment, logLevel == LogLevel.SUPRESS)
             if (!adjustConfig.isValid) {
                 Logger.logWarning("Adjust initialization skipped: invalid SDK configuration")
                 return false
             }
-            adjustConfig.setLogLevel(LogLevel.INFO)
+            adjustConfig.setLogLevel(logLevel)
 
             // Register deferred deeplink listener.
             adjustConfig.setOnDeferredDeeplinkResponseListener { deeplink ->
