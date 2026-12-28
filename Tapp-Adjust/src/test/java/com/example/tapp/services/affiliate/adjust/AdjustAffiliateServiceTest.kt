@@ -11,8 +11,13 @@ import org.junit.Test
 class AdjustAffiliateServiceTest {
     @Test
     fun adjustLogsAreSuppressedInProductionAndVerboseInSandbox() {
-        assertEquals(LogLevel.SUPRESS, adjustLogLevel(Environment.PRODUCTION))
+        assertEquals(LogLevel.SUPPRESS, adjustLogLevel(Environment.PRODUCTION))
         assertEquals(LogLevel.VERBOSE, adjustLogLevel(Environment.SANDBOX))
+    }
+
+    @Test
+    fun productionLogThresholdExceedsAllAndroidLogPriorities() {
+        assertTrue(adjustLogLevel(Environment.PRODUCTION).androidLogLevel > android.util.Log.ASSERT)
     }
 
     @Test

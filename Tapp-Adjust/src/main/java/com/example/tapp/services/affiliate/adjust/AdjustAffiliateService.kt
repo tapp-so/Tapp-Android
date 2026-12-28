@@ -16,7 +16,7 @@ import kotlinx.coroutines.withContext
 import java.util.UUID
 
 internal fun adjustLogLevel(environment: Environment): LogLevel = when (environment) {
-    Environment.PRODUCTION -> LogLevel.SUPRESS
+    Environment.PRODUCTION -> LogLevel.SUPPRESS
     Environment.SANDBOX    -> LogLevel.VERBOSE
 }
 
@@ -53,7 +53,7 @@ internal class AdjustAffiliateService(private val dependencies: Dependencies) : 
             }
 
             val logLevel = adjustLogLevel(environment)
-            val adjustConfig = AdjustConfig(context, appToken, adjustEnvironment, logLevel == LogLevel.SUPRESS)
+            val adjustConfig = AdjustConfig(context, appToken, adjustEnvironment, logLevel == LogLevel.SUPPRESS)
             if (!adjustConfig.isValid) {
                 Logger.logWarning("Adjust initialization skipped: invalid SDK configuration")
                 return false
