@@ -151,7 +151,7 @@ internal class AdjustAffiliateService(private val dependencies: Dependencies) : 
         }
 
         if (runAdjustCall("verifyPlayStorePurchase") {
-                val purchase = AdjustPlayStorePurchase(transactionId, productId)
+                val purchase = createPlayStorePurchase(transactionId = transactionId, productId = productId)
                 Adjust.verifyPlayStorePurchase(purchase) { result ->
                     Logger.logInfo("Adjust purchase verification callback received")
                     completion(result)
@@ -539,3 +539,6 @@ internal class AdjustAffiliateService(private val dependencies: Dependencies) : 
         Logger.logError("Adjust $methodName failed locally: $errorType")
     }
 }
+
+internal fun createPlayStorePurchase(transactionId: String, productId: String) =
+    AdjustPlayStorePurchase(productId, transactionId)
